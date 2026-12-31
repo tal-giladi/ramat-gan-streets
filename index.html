@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ramat Gan streets</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2a10 10 0 0 0-10 10c0 7 10 18 10 18s10-11 10-18A10 10 0 0 0 16 2z' fill='%23c8322b'/><circle cx='16' cy='12' r='4' fill='white'/></svg>">
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#17211e;--mute:#5c6a65;--line:#d5dcd9;--ok:#1c6b4a;--mid:#8a5a00;--bad:#b02a25;--focus:#1b5fc1;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#121816;--card:#1c2421;--ink:#edf2f0;--mute:#a1b0aa;--line:#35413c;--ok:#23805a;--mid:#94650c;--bad:#bd3a34;--focus:#7db0ff;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",Arial,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px 32px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-size:1.05rem;margin:0}
+.mute{color:var(--mute);font-size:.9rem;margin:0}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin:10px 0 6px}
+.bar i{display:block;height:100%}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 16px;margin:14px 0}
+.addr{font-size:clamp(2rem,9vw,3rem);font-weight:700;line-height:1.2;text-align:center;margin:14px 0 22px;overflow-wrap:anywhere}
+#answer .addr{font-size:1.5rem;margin:0}
+.time{text-align:center;font-size:1.1rem;margin:4px 0 12px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.answers{display:grid;gap:10px}
+.answers button,.next{width:100%;min-height:56px;font-weight:600;font-size:1.08rem;color:#fff;border:0}
+#bFull,.next{background:var(--ok)}#bStreet{background:var(--mid)}#bForgot{background:var(--bad)}
+.map{position:relative;overflow:hidden;border-radius:10px;border:1px solid var(--line);height:360px;background:#e9ebe9}
+.map iframe{position:absolute;top:0;left:0;border:0;pointer-events:none}
+.map div.base{position:absolute;inset:0;overflow:hidden}.base img{position:absolute;max-width:none}
+.base b{position:absolute;transform:translate(-50%,-50%);background:#fff;color:#111;border:1px solid #1b5fc1;border-radius:5px;padding:0 4px;font-size:12px;line-height:17px}
+.base a{position:absolute;right:0;bottom:0;background:#fffc;color:#222;font-size:11px;padding:1px 5px}
+.pin{position:absolute;left:50%;top:50%;width:36px;height:44px;transform:translate(-50%,-100%);pointer-events:none;filter:drop-shadow(0 2px 2px #0006)}
+.zoom{position:absolute;right:8px;top:8px;display:grid;gap:6px}
+.zoom button{width:44px;font-size:1.4rem;line-height:1;padding:0;background:#fff;color:#222;border-color:#bbb}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.maplink{display:inline-block;padding:10px 0;color:inherit}
+.next{margin-top:6px}
+select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:6px 10px;max-width:100%}
+.foot{margin-bottom:14px;margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1>Ramat Gan streets</h1><p class="mute" id="status">Loading…</p></div>
+  <div class="bar" id="bar" aria-hidden="true"></div>
+  <p class="mute" id="legend"></p>
+
+  <section class="card" id="startBox" hidden>
+    <p style="margin-top:0">Set where you walk from, to see walking times. It is kept only in this browser.</p>
+    <button id="useLoc">Use my current location</button>
+    <p class="mute" id="locMsg" role="status"></p>
+  </section>
+
+  <section class="card" id="quiz" hidden>
+    <div class="addr" id="q" dir="rtl" lang="he"></div>
+    <div class="answers">
+      <button id="bFull">Know street+number</button>
+      <button id="bStreet">Know street</button>
+      <button id="bForgot">Forgot</button>
+    </div>
+  </section>
+
+  <section class="card" id="answer" hidden>
+    <div class="addr" id="aAddr" dir="rtl" lang="he"></div>
+    <p class="time" id="aTime"></p>
+    <div class="map" id="map">
+      <svg class="pin" viewBox="0 0 36 44" aria-hidden="true"><path d="M18 1C9 1 2 8 2 17c0 11 16 26 16 26s16-15 16-26C34 8 27 1 18 1z" fill="#c8322b" stroke="#fff" stroke-width="2"/><circle cx="18" cy="17" r="6" fill="#fff"/></svg>
+      <div class="zoom"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button></div>
+    </div>
+    <a class="maplink" id="mapLink" target="_blank" rel="noopener">Open in Bing Maps</a>
+    <button class="next" id="next">Next</button>
+  </section>
+
+  <section class="card" id="empty" hidden><p style="margin:0">Nothing left in this list. Choose another one below.</p></section>
+
+  <div class="foot row">
+    <label for="mode">Ask me</label>
+    <select id="mode"><option value="all">Everything, missed ones more often</option><option value="unknown">Only what I missed</option><option value="unseen">Only what I haven't seen</option></select>
+    <button id="reset">Reset progress</button>
+    <button id="changeStart">Change starting point</button>
+  </div>
+  <p class="mute">Addresses © OpenStreetMap contributors and Bing Maps. House numbers can have mistakes.</p>
+</main>
+<script>
+(function(){
+  const HIST='rgstreets-history-v1',MODE='rgstreets-mode-v1',START='rgstreets-start-v1';
+  const $=id=>document.getElementById(id);
+  function load(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}}
+  function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+
+  // A private link (#start=lat,lon) sets the starting point, then the address bar is cleaned.
+  const h=/^#start=(-?[\d.]+),(-?[\d.]+)$/.exec(location.hash);
+  if(h){save(START,[+h[1],+h[2]]);history.replaceState(null,'',location.pathname+location.search)}
+
+  let start=load(START,null),hist=load(HIST,{}),streets=[],items=[],cur=null,last=null,lvl=18,nodes=null,dist=null,mapW=0;
+
+  // ---- walking times, worked out here in the browser ----
+  const D=(a,b)=>Math.hypot((a[0]-b[0])*111200,(a[1]-b[1])*94230);
+  function buildGraph(ways){
+    const idx=new Map();nodes=[];
+    const id=(y,x)=>{const k=y+','+x;let i=idx.get(k);if(i===undefined){i=nodes.length;idx.set(k,i);nodes.push({p:[32+y/1e6,34+x/1e6],e:[]})}return i};
+    for(const w of ways){let y=0,x=0,prev=-1;
+      for(let i=0;i<w.length;i+=2){y+=w[i];x+=w[i+1];const n=id(y,x);
+        if(prev>=0){const d=D(nodes[prev].p,nodes[n].p);nodes[prev].e.push([n,d]);nodes[n].e.push([prev,d])}prev=n}}
+  }
+  function nearest(p){let b=-1,bd=1e9;for(let i=0;i<nodes.length;i++){const d=D(nodes[i].p,p);if(d<bd){bd=d;b=i}}return[b,bd]}
+  function computeDist(){
+    dist=null;if(!start||!nodes)return;
+    const[s,d0]=nearest(start);if(d0>300)return;
+    dist=new Float64Array(nodes.length).fill(Infinity);dist[s]=d0;
+    const heap=[[d0,s]];
+    const push=v=>{let i=heap.push(v)-1;while(i){const p=i-1>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
+    const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){let c=2*i+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[i][0]<=heap[c][0])break;[heap[c],heap[i]]=[heap[i],heap[c]];i=c}}return t};
+    while(heap.length){const[d,n]=pop();if(d>dist[n])continue;for(const[m,e]of nodes[n].e)if(d+e<dist[m]){dist[m]=d+e;push([d+e,m])}}
+  }
+  function walk(p){if(!dist)return null;const[n,d]=nearest(p);const m=dist[n]+d;return isFinite(m)?m:null}
+
+  // ---- quiz ----
+  const known=(it,r)=>r&&(r.last==='full'||(!it.num&&r.last==='street'));
+  function weight(it){const r=hist[it.id];if(!r)return 2;if(known(it,r))return .5;return r.last==='forgot'?5:4}
+  function pool(){const m=$('mode').value;return items.filter(it=>{const r=hist[it.id];return m==='unseen'?!r:m==='unknown'?r&&!known(it,r):true})}
+  function pickWeighted(list,w){let t=0;for(const x of list)t+=w(x);let r=Math.random()*t;for(const x of list){r-=w(x);if(r<=0)return x}return list[list.length-1]}
+  function ask(){
+    let p=pool();if(p.length>1&&last)p=p.filter(i=>i.id!==last);
+    $('answer').hidden=true;$('empty').hidden=p.length>0;$('quiz').hidden=!p.length;
+    if(!p.length){cur=null;return}
+    // Choose the street first, so long streets don't take over the quiz.
+    const by=new Map();for(const it of p){if(!by.has(it.n))by.set(it.n,[]);by.get(it.n).push(it)}
+    const group=pickWeighted([...by.values()],g=>Math.max(...g.map(weight)));
+    cur=pickWeighted(group,weight);last=cur.id;
+    $('q').textContent=cur.label;$('bFull').hidden=!cur.num;
+  }
+  function answer(kind){
+    if(!cur||$('quiz').hidden)return;
+    const r=hist[cur.id]||{full:0,street:0,forgot:0};r[kind]++;r.last=kind;r.t=Date.now();hist[cur.id]=r;save(HIST,hist);stats();
+    if(known(cur,r))return ask();
+    $('quiz').hidden=true;$('answer').hidden=false;$('aAddr').textContent=cur.label;showTime();lvl=18;drawMap();
+    $('answer').scrollIntoView({block:'nearest'});$('next').focus({preventScroll:true});
+  }
+  function showTime(){
+    if(!cur)return;const m=walk(cur.p);
+    $('aTime').textContent=m===null?'Set your starting point to see the walking time':'About '+Math.max(1,Math.round(m/80))+' min on foot ('+(m<950?Math.round(m/10)*10+' m':(m/1000).toFixed(1)+' km')+')';
+  }
+  // Bing's embedded map does not load in phone browsers, so phones get OpenStreetMap tiles.
+  const phone=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  function drawMap(){
+    const box=$('map'),w=mapW=box.clientWidth,hh=box.clientHeight;
+    const old=box.querySelector('.base');if(old)old.remove();
+    box.prepend(phone?osmMap(w,hh):bingMap(w,hh));
+    $('mapLink').href='https://www.bing.com/maps/search?style=r&cp='+cur.p[0]+'%7E'+cur.p[1]+'&lvl=19';
+    $('zIn').disabled=lvl>=(phone?19:20);$('zOut').disabled=lvl<=15;
+  }
+  function bingMap(w,hh){
+    const f=document.createElement('iframe');f.className='base';f.title='Map of '+cur.label;f.tabIndex=-1;f.width=w;f.height=hh;f.setAttribute('scrolling','no');
+    f.src='https://www.bing.com/maps/embed?h='+hh+'&w='+w+'&cp='+cur.p[0]+'~'+cur.p[1]+'&lvl='+lvl+'&typ=d&sty=r&src=SHELL&FORM=MBEDV8';
+    return f;
+  }
+  function osmMap(w,hh){
+    const S=256*2**lvl,X=p=>(p[1]+180)/360*S,Y=p=>{const a=p[0]*Math.PI/180;return(1-Math.log(Math.tan(a)+1/Math.cos(a))/Math.PI)/2*S};
+    const x0=X(cur.p)-w/2,y0=Y(cur.p)-hh/2,d=document.createElement('div');d.className='base';d.setAttribute('role','img');d.setAttribute('aria-label','Map of '+cur.label);
+    for(let tx=Math.floor(x0/256);tx*256<x0+w;tx++)for(let ty=Math.floor(y0/256);ty*256<y0+hh;ty++){
+      const t=new Image(256,256);t.alt='';t.src='https://tile.openstreetmap.org/'+lvl+'/'+tx+'/'+ty+'.png';t.style.left=tx*256-x0+'px';t.style.top=ty*256-y0+'px';d.append(t)}
+    if(lvl>=17)for(const it of items)if(it.n===cur.n&&it.num&&it.id!==cur.id){
+      const x=X(it.p)-x0,y=Y(it.p)-y0;if(x<0||y<0||x>w||y>hh)continue;
+      const b=document.createElement('b');b.textContent=it.num;b.style.left=x+'px';b.style.top=y+'px';d.append(b)}
+    const a=document.createElement('a');a.href='https://www.openstreetmap.org/copyright';a.target='_blank';a.rel='noopener';a.textContent='© OpenStreetMap';d.append(a);
+    return d;
+  }
+  function stats(){
+    let ok=0,mid=0,bad=0;for(const it of items){const r=hist[it.id];if(!r)continue;if(known(it,r))ok++;else if(r.last==='street')mid++;else bad++}
+    const n=items.length;$('status').textContent=ok+' of '+n+' known';
+    $('legend').textContent=mid+' street only · '+bad+' forgot · '+(n-ok-mid-bad)+' not seen yet';
+    $('bar').innerHTML=[[ok,'--ok'],[mid,'--mid'],[bad,'--bad']].map(([v,c])=>'<i style="width:'+v/n*100+'%;background:var('+c+')"></i>').join('');
+  }
+  function startUI(){$('startBox').hidden=!!dist;}
+
+  $('bFull').onclick=()=>answer('full');$('bStreet').onclick=()=>answer('street');$('bForgot').onclick=()=>answer('forgot');
+  $('next').onclick=ask;
+  $('zIn').onclick=()=>{lvl++;drawMap()};$('zOut').onclick=()=>{lvl--;drawMap()};
+  $('mode').onchange=()=>{save(MODE,$('mode').value);last=null;ask()};
+  $('reset').onclick=()=>{if(confirm('Erase all saved progress in this browser?')){hist={};save(HIST,hist);stats();ask()}};
+  $('changeStart').onclick=()=>{$('startBox').hidden=false;$('startBox').scrollIntoView({block:'nearest'})};
+  $('useLoc').onclick=()=>{
+    if(!navigator.geolocation){$('locMsg').textContent='This browser cannot share its location.';return}
+    $('locMsg').textContent='Finding you…';
+    navigator.geolocation.getCurrentPosition(g=>{const old=start;start=[g.coords.latitude,g.coords.longitude];computeDist();
+      if(!dist){start=old;computeDist();$('locMsg').textContent='You are outside the map area. Try again when you are near these streets.';return}
+      save(START,start);$('locMsg').textContent='';startUI();if(!$('answer').hidden)showTime()},
+      ()=>{$('locMsg').textContent='Could not get your location. Allow location access and try again.'},{enableHighAccuracy:true,timeout:15000});
+  };
+  document.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey||/^(SELECT|INPUT)$/.test(e.target.tagName)||$('quiz').hidden)return;
+    if(e.key==='1'&&!$('bFull').hidden)answer('full');else if(e.key==='2')answer('street');else if(e.key==='3')answer('forgot');
+  });
+  let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{const w=$('map').clientWidth;if(!$('answer').hidden&&w!==mapW)drawMap()},300)});
+
+  const get=u=>fetch(u).then(r=>{if(!r.ok)throw Error(u+' '+r.status);return r.json()});
+  Promise.all([get('streets.json'),get('walk.json')]).then(([s,w])=>{
+    streets=s;for(const st of s){if(st.a.length)for(const[num,y,x]of st.a)items.push({id:st.n+'|'+num,n:st.n,num,label:st.n+' '+num,p:[y,x]});else items.push({id:st.n,n:st.n,num:null,label:st.n,p:st.p})}
+    buildGraph(w);computeDist();startUI();$('mode').value=load(MODE,'all');if(!$('mode').value)$('mode').value='all';stats();ask();
+  }).catch(e=>{$('status').textContent='Could not load the streets. Reload the page. '+e.message});
+})();
+</script>
+</body>
+</html>
